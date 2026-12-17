@@ -29,7 +29,7 @@ class PgVectorStrategy:
 
         query = """
             WITH dense_results AS (
-                SELECT id, content, metadata,
+                SELECT id, content, metadata, created_at,
                        ROW_NUMBER() OVER (ORDER BY dense_embedding <=> %s::vector) AS rank
                 FROM document_chunks
                 WHERE user_id = %s
@@ -37,7 +37,7 @@ class PgVectorStrategy:
                 LIMIT 20
             ),
             sparse_results AS (
-                SELECT id, content, metadata,
+                SELECT id, content, metadata, created_at,
                        ROW_NUMBER() OVER (ORDER BY sparse_embedding <#> %s::sparsevec) AS rank
                 FROM document_chunks
                 WHERE user_id = %s
@@ -47,7 +47,8 @@ class PgVectorStrategy:
             SELECT
                 COALESCE(d.content, s.content) AS content,
                 COALESCE(d.metadata, s.metadata) AS metadata,
-                COALESCE(1.0 / (60 + d.rank), 0.0) + COALESCE(1.0 / (60 + s.rank), 0.0) AS score
+                COALESCE(1.0 / (60 + d.rank), 0.0) + COALESCE(1.0 / (60 + s.rank), 0.0) AS score,
+                COALESCE(d.created_at, s.created_at) AS created_at
             FROM dense_results d
             FULL OUTER JOIN sparse_results s ON d.id = s.id
             ORDER BY score DESC
@@ -74,7 +75,12 @@ class PgVectorStrategy:
         rows = await asyncio.to_thread(_run_query)
 
         return [
-            {"content": row[0], "metadata": row[1], "score": float(row[2])}
+            {
+                "content": row[0],
+                "metadata": row[1],
+                "score": float(row[2]),
+                "created_at": str(row[3]) if row[3] else None,
+            }
             for row in rows
         ]
 

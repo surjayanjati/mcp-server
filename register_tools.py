@@ -64,3 +64,20 @@ def register_user_tools(mcp: MCPServer):
         if not doc:
             return {"found": False, "message": f"No physical details found for user_id={user_id}"}
         return {"found": True, "user_id": user_id, "details": doc.model_dump(mode="json")}
+
+    @mcp.tool()
+    async def get_user_profile_and_targets(user_id: str) -> dict:
+        """Fetch both the user's physical details and latest nutrition/fitness target in parallel by user_id."""
+        import asyncio
+        from src.helpers.target_db_helper import target_db_helper
+        from src.models.user_details_model import UserDetailsModel
+
+        latest_target, details_doc = await asyncio.gather(
+            target_db_helper.get_latest_target(user_id),
+            UserDetailsModel.find_one(UserDetailsModel.userId == str(user_id)),
+        )
+        return {
+            "user_id": user_id,
+            "target": latest_target,
+            "details": details_doc.model_dump(mode="json") if details_doc else None,
+        }
