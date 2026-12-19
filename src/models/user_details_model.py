@@ -31,6 +31,9 @@ class UserDetailsModel(Document):
     birthDate: Optional[datetime] = None
     age: int = Field(..., ge=0)
     sex: SexEnum
+    activityLevel: Optional[float] = Field(default=None, ge=0)
+    gymAccess: Optional[bool] = None
+    injuries: list[str] = Field(default_factory=list)
     createdAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updatedAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 

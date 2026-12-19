@@ -81,3 +81,32 @@ def register_user_tools(mcp: MCPServer):
             "target": latest_target,
             "details": details_doc.model_dump(mode="json") if details_doc else None,
         }
+
+    @mcp.tool()
+    async def get_workout_context(user_id: str) -> dict:
+        """Fetch only workout-relevant user details and goals (age, sex, height, weight, goal, targetWeight, activityLevel, gymAccess) by user_id."""
+        import asyncio
+        from src.helpers.target_db_helper import target_db_helper
+        from src.models.user_details_model import UserDetailsModel
+
+        latest_target, details_doc = await asyncio.gather(
+            target_db_helper.get_latest_target(user_id),
+            UserDetailsModel.find_one(UserDetailsModel.userId == str(user_id)),
+        )
+        details = details_doc.model_dump(mode="json") if details_doc else {}
+        target = latest_target or {}
+        return {
+            "user_id": user_id,
+            "age": details.get("age"),
+            "sex": details.get("sex"),
+            "height": details.get("height"),
+            "heightUnit": details.get("heightUnit"),
+            "weight": details.get("weight") or target.get("weight"),
+            "weightUnit": details.get("weightUnit"),
+            "goal": target.get("goal"),
+            "targetWeight": target.get("targetWeight"),
+            "activityLevel": details.get("activityLevel"),
+            "gymAccess": details.get("gymAccess"),
+            "injuries": details.get("injuries", []),
+            "steps": target.get("steps"),
+        }
